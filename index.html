@@ -3,48 +3,55 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Studio NBV | Contratos Inteligentes</title>
+    <title>Studio NBV | Contrato Digital</title>
     
     <script src="https://unpkg.com/pdf-lib/dist/pdf-lib.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
     
     <script>
-        // Configuração do Worker do PDF.js (Essencial para funcionar)
         pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
     </script>
 
     <style>
-        body { font-family: 'Segoe UI', sans-serif; background: #f0f2f5; margin: 0; padding: 20px; display: flex; justify-content: center; min-height: 100vh; }
-        .container { background: white; width: 100%; max-width: 800px; padding: 25px; border-radius: 12px; box-shadow: 0 5px 20px rgba(0,0,0,0.1); }
+        body { font-family: 'Segoe UI', sans-serif; background: #eef1f5; margin: 0; padding: 0; display: flex; justify-content: center; }
+        .container { background: white; width: 100%; max-width: 900px; min-height: 100vh; padding: 20px; box-shadow: 0 0 20px rgba(0,0,0,0.05); }
         
-        h2, h3 { text-align: center; color: #333; margin-top: 0; }
-        .subtitle { text-align: center; color: #666; font-size: 0.9em; margin-bottom: 20px; }
+        h2 { text-align: center; color: #333; margin-top: 10px; }
+        .subtitle { text-align: center; color: #777; font-size: 0.9em; margin-bottom: 20px; }
 
-        input, select, button { width: 100%; padding: 12px; margin: 8px 0; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; }
+        /* Controles Gerais */
+        .controls { background: #f8f9fa; padding: 15px; border-radius: 8px; border: 1px solid #ddd; margin-bottom: 20px; }
+        input, select, button { padding: 10px; margin: 5px 0; border-radius: 5px; border: 1px solid #ccc; width: 100%; box-sizing: border-box; }
         
-        /* Botões */
-        .btn-green { background: #25d366; color: white; border: none; font-weight: bold; cursor: pointer; }
-        .btn-green:hover { background: #1ebe57; }
-        .btn-blue { background: #007bff; color: white; border: none; font-weight: bold; cursor: pointer; }
-        .btn-blue:hover { background: #0056b3; }
-        .btn-outline { background: transparent; border: 2px solid #666; color: #666; font-weight: bold; cursor: pointer; }
+        /* Botões Específicos */
+        .btn-action { background: #007bff; color: white; border: none; font-weight: bold; cursor: pointer; }
+        .btn-zap { background: #25d366; color: white; border: none; font-weight: bold; cursor: pointer; }
+        .btn-nav { width: 48%; display: inline-block; background: #6c757d; color: white; cursor: pointer; border: none;}
+        
+        /* Cores de Marcação */
+        .btn-mark-cli { background: #e3f2fd; color: #0d47a1; border: 2px solid #0d47a1; cursor: crosshair; }
+        .btn-mark-me { background: #e8f5e9; color: #1b5e20; border: 2px solid #1b5e20; cursor: crosshair; }
+        .active-mark { background: #333 !important; color: white !important; }
 
-        /* Área de Preview do PDF */
-        #pdfPreviewContainer { 
-            position: relative; 
-            width: 100%; 
-            overflow: auto; 
-            border: 2px dashed #ccc; 
-            margin-top: 15px; 
-            text-align: center;
-            background: #666;
-            max-height: 500px;
+        /* Preview Admin */
+        #adminCanvasContainer { text-align: center; background: #999; padding: 10px; overflow: auto; position: relative; }
+        canvas { display: block; margin: 0 auto; box-shadow: 0 4px 10px rgba(0,0,0,0.2); }
+
+        /* Visualização Cliente (Scroll) */
+        #clientPdfContainer { 
+            background: #525659; 
+            padding: 20px; 
+            height: 60vh; 
+            overflow-y: scroll; 
+            border-radius: 8px; 
+            text-align: center; 
         }
-        canvas { display: block; margin: 0 auto; cursor: crosshair; }
-        
+        .pdf-page { margin-bottom: 15px; max-width: 100%; }
+
+        /* Termos e Assinatura */
+        .terms-box { background: #fff3cd; padding: 15px; margin: 20px 0; border-left: 5px solid #ffc107; font-size: 0.9em; }
         .hidden { display: none !important; }
-        .info-box { background: #e3f2fd; padding: 10px; border-left: 4px solid #2196f3; font-size: 0.9em; margin: 10px 0; }
     </style>
 </head>
 <body>
@@ -52,305 +59,364 @@
 <div class="container">
 
     <div id="viewClient" class="hidden">
-        <h2>Assinatura de Contrato</h2>
-        <p class="subtitle">Studio NBV - Thiago Henrique</p>
+        <h2>Contrato de Prestação de Serviços</h2>
+        <p class="subtitle">Leia atentamente o documento abaixo</p>
 
-        <div id="loadingClient" style="text-align:center; color:#666;">Preparando documento...</div>
+        <div id="clientPdfContainer">
+            <div style="color:white; padding:50px">Carregando documento...</div>
+        </div>
 
-        <div id="formClient" class="hidden">
-            <div class="info-box">📄 Por favor, confira os dados e assine digitalmente abaixo.</div>
-            
-            <label>Nome Completo:</label>
-            <input type="text" id="cNome" placeholder="Seu nome">
-            
-            <label>CPF:</label>
-            <input type="tel" id="cCpf" placeholder="000.000.000-00">
-            
-            <button onclick="assinarFinal()" class="btn-blue">✍️ Assinar Contrato</button>
+        <div id="signArea" class="hidden">
+            <div class="terms-box">
+                <label style="display:flex; align-items:center; cursor:pointer;">
+                    <input type="checkbox" id="checkTerms" style="width:20px; margin-right:10px;" onchange="toggleSignButton()">
+                    Declaro que li todo o contrato acima e concordo com os termos.
+                </label>
+            </div>
+
+            <div id="formSign">
+                <label>Seu Nome Completo:</label>
+                <input type="text" id="cNome">
+                <label>Seu CPF:</label>
+                <input type="tel" id="cCpf">
+                
+                <button id="btnAssinar" onclick="assinarFinal()" class="btn-action" style="background:#ccc; cursor:not-allowed;" disabled>✍️ Assinar Contrato</button>
+            </div>
+        </div>
+
+        <div id="successArea" class="hidden" style="text-align:center; padding:30px;">
+            <h1 style="font-size:60px; margin:0;">✅</h1>
+            <h3 style="color:#28a745">Contrato Assinado com Sucesso!</h3>
+            <p>Uma cópia foi enviada para o Studio NBV.</p>
+            <a id="downloadLink" href="#" download="Contrato_Assinado.pdf">
+                <button class="btn-action" style="background:#28a745; margin-top:20px;">📥 Baixar minha via assinada</button>
+            </a>
         </div>
     </div>
 
 
     <div id="viewAdmin">
-        <h3>Painel Studio NBV</h3>
+        <h2>Painel Studio NBV</h2>
         
-        <div id="stepLogin">
-            <input type="password" id="adminPass" placeholder="Senha Admin">
-            <button onclick="fazerLogin()" class="btn-blue">Entrar</button>
+        <div id="stepLogin" class="controls">
+            <label>Senha:</label>
+            <input type="password" id="adminPass">
+            <button onclick="fazerLogin()" class="btn-action">Acessar</button>
         </div>
 
-        <div id="stepSelect" class="hidden">
-            <label>1. Escolha o Contrato:</label>
-            <select id="docSelect" onchange="resetPreview()">
-                <option value="">Carregando...</option>
-            </select>
-            <button onclick="carregarPreview()" class="btn-outline">🔍 Abrir para Marcar Assinatura</button>
+        <div id="stepSelect" class="controls hidden">
+            <label>Selecione o Contrato:</label>
+            <select id="docSelect"></select>
+            <button onclick="iniciarMarcacao()" class="btn-action" style="margin-top:10px">Abrir PDF</button>
         </div>
 
-        <div id="stepPreview" class="hidden">
-            <div class="info-box">📍 <strong>Clique no PDF</strong> exatamente onde o CLIENTE deve assinar. A sua assinatura será colocada automaticamente ao lado.</div>
-            <div id="pdfPreviewContainer">
+        <div id="stepMark" class="hidden">
+            <div class="controls">
+                <div style="display:flex; justify-content:space-between; margin-bottom:10px;">
+                    <button class="btn-nav" onclick="mudarPagina(-1)">⬅️ Página Anterior</button>
+                    <span id="pageCounter" style="align-self:center; font-weight:bold;">Pag 1</span>
+                    <button class="btn-nav" onclick="mudarPagina(1)">Próxima Página ➡️</button>
+                </div>
+
+                <p style="text-align:center; font-size:0.8em; margin:5px 0;">Navegue até a página final e marque os locais:</p>
+                
+                <button id="btnModeCli" onclick="setMode('cliente')" class="btn-mark-cli">1. Clique aqui e depois no local do CLIENTE</button>
+                <div id="statusCli" style="font-size:0.8em; color:green; display:none; text-align:center;">✔ Local do Cliente marcado!</div>
+                
+                <button id="btnModeMe" onclick="setMode('thiago')" class="btn-mark-me">2. Clique aqui e depois no local do THIAGO</button>
+                <div id="statusMe" style="font-size:0.8em; color:green; display:none; text-align:center;">✔ Local do Thiago marcado!</div>
+
+                <button onclick="prepararEnvio()" id="btnFinishMark" class="btn-zap hidden" style="margin-top:15px;">Pronto! Configurar Envio</button>
+            </div>
+
+            <div id="adminCanvasContainer">
                 <canvas id="the-canvas"></canvas>
             </div>
-            <p style="text-align:center; font-size:0.8em; color:#666;">Coordenadas: <span id="coordsDisplay">Aguardando clique...</span></p>
         </div>
 
-        <div id="stepSend" class="hidden">
-            <hr>
-            <label>2. Dados para Envio:</label>
-            <input type="tel" id="zapNumero" placeholder="WhatsApp do Cliente (apenas números, com DDD)">
-            <input type="text" id="zapNome" placeholder="Primeiro nome do Cliente (para a mensagem)">
-            
-            <button onclick="enviarWhatsApp()" class="btn-green">🚀 Enviar no WhatsApp</button>
-            <br><br>
-            <button onclick="location.reload()" class="btn-outline">Reiniciar</button>
+        <div id="stepSend" class="controls hidden">
+            <h3>Enviar para Cliente</h3>
+            <input type="tel" id="zapNumero" placeholder="WhatsApp (DDD + Número)">
+            <input type="text" id="zapNome" placeholder="Nome do Cliente">
+            <button onclick="enviarZap()" class="btn-zap">🚀 Enviar Link</button>
+            <button onclick="location.reload()" style="background:transparent; color:#555; border:none; margin-top:10px;">Cancelar / Reiniciar</button>
         </div>
     </div>
-
 </div>
 
 <script>
-    // === CONFIGURAÇÃO ===
+    // === SEU SCRIPT GOOGLE AQUI ===
     const API_URL = "https://script.google.com/macros/s/AKfycbwWe40NaNuN4kMRTWUdBptRPe8mJZIA2d_MckzUXhpim4ZsRGLiApcwOsnGdq8Rmrws/exec"; 
-    
-    // Variáveis Globais
-    let pdfDoc = null;
-    let pageNum = 1;
-    let scale = 1.5; // Qualidade visual do preview
-    let clickX = 0, clickY = 0; // Onde o cliente assina
-    let docIdSelecionado = "";
-    
-    // Verifica URL
-    const params = new URLSearchParams(window.location.search);
-    const pDocId = params.get('docId');
-    const pX = params.get('x');
-    const pY = params.get('y');
 
-    if (pDocId && pX && pY) {
-        // É CLIENTE
+    // Estado Global
+    let pdfDoc = null;
+    let currPage = 1;
+    let totalPages = 0;
+    let markMode = null; // 'cliente' ou 'thiago'
+    let coords = {
+        cli: { page:0, x:0, y:0 },
+        me:  { page:0, x:0, y:0 }
+    };
+
+    // Verifica URL (Cliente ou Admin)
+    const params = new URLSearchParams(window.location.search);
+    const pId = params.get('docId');
+
+    if(pId) {
         document.getElementById('viewAdmin').classList.add('hidden');
         document.getElementById('viewClient').classList.remove('hidden');
-        document.getElementById('loadingClient').classList.add('hidden');
-        document.getElementById('formClient').classList.remove('hidden');
+        carregarCliente();
     }
 
-    // =======================================================
-    // FUNÇÕES DE ADMIN (THIAGO)
-    // =======================================================
-    
+    // ==========================================
+    // FUNÇÕES ADMIN
+    // ==========================================
     async function fazerLogin() {
-        const senha = document.getElementById('adminPass').value;
-        const btn = document.querySelector('#stepLogin button');
-        btn.innerText = "Buscando...";
-
+        const pass = document.getElementById('adminPass').value;
         try {
-            const r = await fetch(`${API_URL}?action=listar&token=${senha}`);
+            const r = await fetch(`${API_URL}?action=listar&token=${pass}`);
             const j = await r.json();
-            
-            if(j.status === 'erro') { alert(j.msg); btn.innerText = "Entrar"; return; }
-
-            document.getElementById('stepLogin').classList.add('hidden');
-            document.getElementById('stepSelect').classList.remove('hidden');
+            if(j.status === 'erro') return Swal.fire('Erro', j.msg, 'error');
             
             const sel = document.getElementById('docSelect');
-            sel.innerHTML = "<option value=''>Selecione...</option>";
             j.resultado.forEach(d => {
                 let opt = document.createElement('option');
-                opt.value = d.id;
-                opt.text = d.nome;
-                sel.appendChild(opt);
+                opt.value = d.id; opt.text = d.nome; sel.appendChild(opt);
             });
-
-        } catch(e) { alert("Erro de conexão"); }
+            document.getElementById('stepLogin').classList.add('hidden');
+            document.getElementById('stepSelect').classList.remove('hidden');
+        } catch(e) { Swal.fire('Erro', 'Falha na conexão', 'error'); }
     }
 
-    function resetPreview() {
-        document.getElementById('stepPreview').classList.add('hidden');
-        document.getElementById('stepSend').classList.add('hidden');
+    async function iniciarMarcacao() {
+        const id = document.getElementById('docSelect').value;
+        if(!id) return;
+        
+        Swal.showLoading();
+        const r = await fetch(`${API_URL}?action=baixar&docId=${id}`);
+        const j = await r.json();
+        Swal.close();
+
+        const pdfData = atob(j.resultado.dados);
+        pdfDoc = await pdfjsLib.getDocument({data: pdfData}).promise;
+        totalPages = pdfDoc.numPages;
+        
+        document.getElementById('stepSelect').classList.add('hidden');
+        document.getElementById('stepMark').classList.remove('hidden');
+        renderAdminPage(1);
     }
 
-    async function carregarPreview() {
-        docIdSelecionado = document.getElementById('docSelect').value;
-        if(!docIdSelecionado) return alert("Selecione um arquivo!");
-
-        Swal.fire({title: 'Carregando PDF...', didOpen: () => Swal.showLoading()});
-
-        try {
-            // Baixa o PDF para preview
-            const r = await fetch(`${API_URL}?action=baixar&docId=${docIdSelecionado}`);
-            const j = await r.json();
-            Swal.close();
-
-            if(j.status === 'erro') throw new Error(j.msg);
-
-            // Converte Base64 para ArrayBuffer
-            const pdfData = atob(j.resultado.dados);
-            const loadingTask = pdfjsLib.getDocument({data: pdfData});
-            
-            pdfDoc = await loadingTask.promise;
-            
-            // Renderiza Página 1
-            renderPage(pageNum);
-            document.getElementById('stepPreview').classList.remove('hidden');
-
-        } catch(e) { Swal.fire('Erro', e.message, 'error'); }
-    }
-
-    async function renderPage(num) {
+    async function renderAdminPage(num) {
+        currPage = num;
+        document.getElementById('pageCounter').innerText = `Pag ${currPage} de ${totalPages}`;
+        
         const page = await pdfDoc.getPage(num);
         const canvas = document.getElementById('the-canvas');
         const ctx = canvas.getContext('2d');
-        
-        const viewport = page.getViewport({scale: scale});
+        const viewport = page.getViewport({scale: 1.2}); // Scale visual admin
+
         canvas.height = viewport.height;
         canvas.width = viewport.width;
+        
+        await page.render({canvasContext: ctx, viewport: viewport}).promise;
 
-        const renderContext = { canvasContext: ctx, viewport: viewport };
-        await page.render(renderContext).promise;
+        // Clique no Canvas
+        canvas.onclick = (e) => {
+            if(!markMode) return;
 
-        // Adiciona evento de clique
-        canvas.onclick = function(event) {
             const rect = canvas.getBoundingClientRect();
-            
-            // Posição do clique em pixels na tela (relativo ao Canvas)
-            const xCanvas = event.clientX - rect.left;
-            const yCanvas = event.clientY - rect.top;
+            const x = e.clientX - rect.left;
+            const y = e.clientY - rect.top;
 
-            // Converter para coordenadas do PDF (Points)
-            // O PDF tem coordenadas Y invertidas (0,0 é canto inferior esquerdo)
-            // Mas o pdf-lib usa Y começando de baixo.
-            // Precisamos normalizar baseados na escala.
+            // Converter para PDF points (precisão)
+            // PDF Lib usa coordinate system: 0,0 é bottom-left. Canvas é top-left.
+            const pdfPageWidth = page.getViewport({scale:1}).width;
+            const pdfPageHeight = page.getViewport({scale:1}).height;
             
-            // Fator de conversão (Canvas Pixels -> PDF Points)
-            // pdf.js viewport.width / viewport.rawDims.pageWidth ?? 
-            // Maneira mais segura: Regra de 3 com o tamanho original da página
-            
-            const pdfWidth = page.getViewport({scale: 1}).width;
-            const pdfHeight = page.getViewport({scale: 1}).height;
-            
-            // Coordenadas normalizadas (0 a 1) para funcionar em qualquer resolução
-            // Depois multiplicamos pelo tamanho da página na hora de assinar
-            const xRatio = xCanvas / canvas.width; 
-            const yRatio = (canvas.height - yCanvas) / canvas.height; // Inverte Y (PDF Y cresce pra cima)
+            const xNorm = x / canvas.width;
+            const yNorm = (canvas.height - y) / canvas.height; // Inverte Y
 
-            // Salva coordenadas "brutas" para usar no pdf-lib depois
-            clickX = Math.round(xRatio * pdfWidth);
-            clickY = Math.round(yRatio * pdfHeight);
+            const finalX = Math.round(xNorm * pdfPageWidth);
+            const finalY = Math.round(yNorm * pdfPageHeight);
 
-            document.getElementById('coordsDisplay').innerHTML = `Posição Selecionada: X=${clickX}, Y=${clickY}. <br><strong>Pode enviar para o cliente!</strong>`;
-            document.getElementById('stepSend').classList.remove('hidden');
+            if(markMode === 'cliente') {
+                coords.cli = { page: currPage, x: finalX, y: finalY };
+                document.getElementById('statusCli').style.display = 'block';
+                drawDot(ctx, x, y, 'blue');
+            } else {
+                coords.me = { page: currPage, x: finalX, y: finalY };
+                document.getElementById('statusMe').style.display = 'block';
+                drawDot(ctx, x, y, 'green');
+            }
             
-            // Desenha um ponto vermelho onde clicou só pra confirmar
-            ctx.fillStyle = "red";
-            ctx.beginPath();
-            ctx.arc(xCanvas, yCanvas, 5, 0, 2 * Math.PI);
-            ctx.fill();
+            markMode = null; // Reseta modo
+            updateButtons();
         };
     }
 
-    function enviarWhatsApp() {
-        const tel = document.getElementById('zapNumero').value.replace(/\D/g,'');
-        const nomeCli = document.getElementById('zapNome').value;
-        
-        if(tel.length < 10) return alert("Número inválido");
-
-        const baseUrl = window.location.href.split('?')[0];
-        // Monta link com ID e Coordenadas
-        const linkContrato = `${baseUrl}?docId=${docIdSelecionado}&x=${clickX}&y=${clickY}`;
-        
-        const msg = `Olá ${nomeCli}, tudo bem? Aqui é o Thiago do Studio NBV. \n\nSegue o link para assinatura do seu contrato. Já deixei tudo pronto, é só clicar e assinar:\n\n${linkContrato}`;
-        
-        const linkZap = `https://wa.me/55${tel}?text=${encodeURIComponent(msg)}`;
-        window.open(linkZap, '_blank');
+    function drawDot(ctx, x, y, color) {
+        ctx.fillStyle = color;
+        ctx.beginPath(); ctx.arc(x, y, 8, 0, 2*Math.PI); ctx.fill();
     }
 
+    function mudarPagina(dir) {
+        let nova = currPage + dir;
+        if(nova >= 1 && nova <= totalPages) renderAdminPage(nova);
+    }
 
-    // =======================================================
-    // FUNÇÕES DE CLIENTE
-    // =======================================================
-    
+    function setMode(mode) {
+        markMode = mode;
+        // Visual feedback nos botões
+        document.getElementById('btnModeCli').style.opacity = mode === 'cliente' ? '0.5' : '1';
+        document.getElementById('btnModeMe').style.opacity = mode === 'thiago' ? '0.5' : '1';
+    }
+
+    function updateButtons() {
+        if(coords.cli.page > 0 && coords.me.page > 0) {
+            document.getElementById('btnFinishMark').classList.remove('hidden');
+        }
+    }
+
+    function prepararEnvio() {
+        document.getElementById('stepMark').classList.add('hidden');
+        document.getElementById('stepSend').classList.remove('hidden');
+    }
+
+    function enviarZap() {
+        const id = document.getElementById('docSelect').value;
+        const tel = document.getElementById('zapNumero').value.replace(/\D/g,'');
+        const nome = document.getElementById('zapNome').value;
+
+        // Codifica o objeto de coordenadas para URL (JSON stringify + Encode)
+        const coordsStr = encodeURIComponent(JSON.stringify(coords));
+        
+        const baseUrl = window.location.href.split('?')[0];
+        const link = `${baseUrl}?docId=${id}&data=${coordsStr}`;
+
+        const texto = `Olá ${nome}, segue seu contrato para leitura e assinatura: ${link}`;
+        window.open(`https://wa.me/55${tel}?text=${encodeURIComponent(texto)}`);
+    }
+
+    // ==========================================
+    // FUNÇÕES CLIENTE
+    // ==========================================
+    async function carregarCliente() {
+        try {
+            // Baixa PDF
+            const r = await fetch(`${API_URL}?action=baixar&docId=${pId}`);
+            const j = await r.json();
+            if(j.status === 'erro') throw new Error(j.msg);
+
+            const pdfData = atob(j.resultado.dados);
+            const loadingTask = pdfjsLib.getDocument({data: pdfData});
+            pdfDoc = await loadingTask.promise;
+
+            // Renderiza TODAS as páginas para leitura
+            const container = document.getElementById('clientPdfContainer');
+            container.innerHTML = ""; // Limpa
+            
+            for(let i=1; i<=pdfDoc.numPages; i++) {
+                const canvas = document.createElement('canvas');
+                canvas.className = 'pdf-page';
+                container.appendChild(canvas);
+                
+                const page = await pdfDoc.getPage(i);
+                const viewport = page.getViewport({scale: 1.0}); // Scale Leitura mobile friendly
+                canvas.height = viewport.height;
+                canvas.width = viewport.width;
+                
+                const ctx = canvas.getContext('2d');
+                await page.render({canvasContext: ctx, viewport: viewport}).promise;
+            }
+
+            document.getElementById('signArea').classList.remove('hidden');
+
+        } catch(e) {
+            document.getElementById('viewClient').innerHTML = "<h3>Erro ao carregar documento. Link inválido ou expirado.</h3>";
+        }
+    }
+
+    function toggleSignButton() {
+        const chk = document.getElementById('checkTerms');
+        const btn = document.getElementById('btnAssinar');
+        if(chk.checked) {
+            btn.disabled = false;
+            btn.style.background = "#007bff";
+            btn.style.cursor = "pointer";
+        } else {
+            btn.disabled = true;
+            btn.style.background = "#ccc";
+        }
+    }
+
     async function assinarFinal() {
         const nome = document.getElementById('cNome').value;
         const cpf = document.getElementById('cCpf').value;
-        if(!nome || !cpf) return Swal.fire('Atenção', 'Preencha todos os campos.', 'warning');
+        if(!nome || !cpf) return Swal.fire('Atenção', 'Preencha seus dados', 'warning');
 
-        Swal.fire({ title: 'Assinando...', text: 'Aplicando sua assinatura e a do Studio NBV...', didOpen: () => Swal.showLoading() });
+        Swal.fire({ title: 'Assinando...', didOpen: () => Swal.showLoading() });
 
         try {
-            // 1. Baixar PDF
-            const r1 = await fetch(`${API_URL}?action=baixar&docId=${pDocId}`);
-            const j1 = await r1.json();
-            if(j1.status === 'erro') throw new Error(j1.msg);
-
-            // 2. Carregar PDF
-            const pdfBytes = Uint8Array.from(atob(j1.resultado.dados), c => c.charCodeAt(0));
-            const pdfDoc = await PDFLib.PDFDocument.load(pdfBytes);
-            const page = pdfDoc.getPages()[0]; // Assina na página 1 (Pode evoluir para pageNum na URL)
-
-            // Dados de Auditoria
-            const dataHoje = new Date().toLocaleString('pt-BR');
+            // Recupera coordenadas da URL
+            const coordsUrl = JSON.parse(decodeURIComponent(params.get('data')));
+            
+            // Recarrega PDF (Raw) para editar
+            const rDown = await fetch(`${API_URL}?action=baixar&docId=${pId}`);
+            const jDown = await rDown.json();
+            const pdfBytes = Uint8Array.from(atob(jDown.resultado.dados), c => c.charCodeAt(0));
+            
+            const doc = await PDFLib.PDFDocument.load(pdfBytes);
+            const pages = doc.getPages();
             const ipReq = await fetch('https://api.ipify.org?format=json');
             const ipJson = await ipReq.json();
+            const dataHora = new Date().toLocaleString('pt-BR');
 
-            // --- A MÁGICA ---
-            // Usa as coordenadas que vieram no LINK (pX e pY)
-            const targetX = parseInt(pX);
-            const targetY = parseInt(pY);
-
-            // 3.1 Assinatura do CLIENTE (No local clicado)
-            page.drawText(`${nome}\nCPF: ${cpf}\n(Assinado Digitalmente)`, {
-                x: targetX,
-                y: targetY,
-                size: 10,
-                color: PDFLib.rgb(0, 0, 0.8), // Azul escuro
+            // --- APLICA ASSINATURA CLIENTE ---
+            // Nota: arrays começam em 0, pages do pdf começam em 1. Subtrair 1.
+            const pCli = pages[coordsUrl.cli.page - 1]; 
+            pCli.drawText(`${nome}\nCPF:${cpf}\n(Assinado Digitalmente)`, {
+                x: coordsUrl.cli.x,
+                y: coordsUrl.cli.y,
+                size: 9, color: PDFLib.rgb(0,0,0.8)
             });
 
-            // 3.2 Assinatura AUTOMÁTICA do THIAGO (Ao lado da do cliente)
-            // Coloca 150px para a direita (ou ajusta conforme necessidade)
-            page.drawText(`Thiago Henrique\nStudio NBV\n(Autenticado pelo Sistema)`, {
-                x: targetX + 150, // Move para o lado
-                y: targetY,       // Mesma altura
-                size: 10,
-                color: PDFLib.rgb(0, 0, 0),
+            // --- APLICA ASSINATURA THIAGO ---
+            const pMe = pages[coordsUrl.me.page - 1];
+            pMe.drawText(`Thiago Henrique\nStudio NBV\n(Autenticado)`, {
+                x: coordsUrl.me.x,
+                y: coordsUrl.me.y,
+                size: 9, color: PDFLib.rgb(0,0,0)
             });
 
-            // 3.3 Rodapé de Auditoria (Bem pequeno embaixo)
-            page.drawText(`Documento assinado via StudioNBV Web | IP: ${ipJson.ip} | Data: ${dataHoje}`, {
-                x: 20,
-                y: 10,
-                size: 7,
-                color: PDFLib.rgb(0.5, 0.5, 0.5),
+            // Rodapé em TODAS as páginas (Auditoria)
+            pages.forEach(p => {
+                const { width } = p.getSize();
+                p.drawText(`ID: ${ipJson.ip} | Data: ${dataHora} | Studio NBV Signer`, {
+                    x: 20, y: 10, size: 6, color: PDFLib.rgb(0.6,0.6,0.6)
+                });
             });
 
-            // 4. Salvar e Upload
-            const pdfSalvo = await pdfDoc.saveAsBase64();
+            const pdfSalvo = await doc.saveAsBase64();
             
-            const r2 = await fetch(API_URL, {
+            // Upload
+            const rUp = await fetch(API_URL, {
                 method: "POST",
-                body: JSON.stringify({
-                    nome: `CONTRATO_FECHADO_${nome.replace(/ /g,'_')}.pdf`,
-                    arquivo: pdfSalvo
-                })
+                body: JSON.stringify({ nome: `ASSINADO_${nome}.pdf`, arquivo: pdfSalvo })
             });
             
-            const j2 = await r2.json();
-            
-            if(j2.status === 'sucesso') {
-                Swal.fire('Sucesso!', 'Contrato assinado por ambas as partes!', 'success');
-                document.getElementById('viewClient').innerHTML = `
-                    <div style="text-align:center; padding: 40px;">
-                        <h1 style="font-size:50px">✅</h1>
-                        <h3>Tudo pronto, ${nome}!</h3>
-                        <p>O contrato já foi enviado para o Thiago.</p>
-                    </div>
-                `;
-            } else {
-                throw new Error("Falha ao salvar");
+            if((await rUp.json()).status === 'sucesso') {
+                Swal.fire('Sucesso!', 'Contrato Finalizado!', 'success');
+                
+                // Preparar Download para o Cliente
+                const blob = new Blob([await doc.save()], { type: "application/pdf" });
+                const urlBlob = URL.createObjectURL(blob);
+                
+                document.getElementById('signArea').classList.add('hidden');
+                document.getElementById('successArea').classList.remove('hidden');
+                document.getElementById('downloadLink').href = urlBlob;
             }
 
-        } catch(e) {
-            Swal.fire('Erro', e.message, 'error');
-        }
+        } catch(e) { Swal.fire('Erro', e.message, 'error'); }
     }
 </script>
 

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <title>Assinador Studio NBV - Integrado Drive</title>
+    <script src="https://unpkg.com/pdf-lib/dist/pdf-lib.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; padding: 20px; background: #f0f2f5; display: flex; justify-content: center; }
+        .container { width: 100%; max-width: 500px; background: white; padding: 30px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.08); }
+        h2 { text-align: center; color: #333; margin-bottom: 20px; font-size: 1.5rem; }
+        label { display: block; margin: 10px 0 5px; font-weight: 600; color: #555; }
+        select, input, button { width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid #ddd; border-radius: 8px; box-sizing: border-box; font-size: 14px; }
+        button { background: #007bff; color: white; border: none; cursor: pointer; font-weight: bold; transition: background 0.3s; }
+        button:hover { background: #0056b3; }
+        .loading { text-align: center; color: #666; font-style: italic; display: none; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>Studio NBV | Assinatura</h2>
+    
+    <label>Selecione o Contrato:</label>
+    <select id="contratoSelect">
+        <option value="">Carregando contratos...</option>
+    </select>
+
+    <label>Nome do Cliente:</label>
+    <input type="text" id="nomeCliente" placeholder="Ex: João da Silva">
+    
+    <label>CPF:</label>
+    <input type="text" id="cpfCliente" placeholder="000.000.000-00">
+
+    <p id="statusMsg" class="loading">Processando...</p>
+    
+    <button onclick="processarAssinatura()">Assinar e Salvar</button>
+</div>
+
+<script>
+    // URL do seu Script Google atualizado
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbwWe40NaNuN4kMRTWUdBptRPe8mJZIA2d_MckzUXhpim4ZsRGLiApcwOsnGdq8Rmrws/exec"; 
+    const SENHA_APP = "Senh@Forte123"; // A mesma senha que está no Apps Script
+
+    // Ao carregar a página, busca a lista de contratos
+    window.onload = async function() {
+        try {
+            const response = await fetch(`${SCRIPT_URL}?action=listar&token=${SENHA_APP}`);
+            const lista = await response.json();
+            
+            const select = document.getElementById('contratoSelect');
+            select.innerHTML = '<option value="">Selecione um arquivo...</option>';
+            
+            if(lista.status === 'erro') {
+                 alert("Erro de segurança: " + lista.msg);
+                 return;
+            }
+
+            lista.forEach(file => {
+                const option = document.createElement('option');
+                option.value = file.id;
+                option.text = file.nome;
+                select.appendChild(option);
+            });
+        } catch (e) {
+            console.error(e);
+            alert("Erro ao carregar contratos do Drive.");
+        }
+    };
+
+    async function processarAssinatura() {
+        const fileId = document.getElementById('contratoSelect').value;
+        const nome = document.getElementById('nomeCliente').value;
+        const cpf = document.getElementById('cpfCliente').value;
+        const msg = document.getElementById('statusMsg');
+
+        if (!fileId || !nome || !cpf) return Swal.fire("Atenção", "Preencha todos os campos!", "warning");
+
+        msg.style.display = 'block';
+        msg.innerText = "Baixando contrato do Drive...";
+
+        try {
+            // 1. Baixar o PDF selecionado do Drive (Base64)
+            const resDownload = await fetch(`${SCRIPT_URL}?action=baixar&id=${fileId}&token=${SENHA_APP}`);
+            const jsonDownload = await resDownload.json();
+            
+            if(jsonDownload.status !== 'sucesso') throw new Error("Erro ao baixar arquivo");
+
+            const pdfBytes = Uint8Array.from(atob(jsonDownload.dados), c => c.charCodeAt(0));
+
+            // 2. Carregar no PDF-Lib
+            msg.innerText = "Aplicando assinatura...";
+            const pdfDoc = await PDFLib.PDFDocument.load(pdfBytes);
+            const pages = pdfDoc.getPages();
+            const firstPage = pages[0]; // Assume assinatura na primeira página. Pode mudar para lastPage()
+            
+            // Dados IP/Data
+            const ipRes = await fetch('https://api.ipify.org?format=json');
+            const ipData = await ipRes.json();
+            const dataHora = new Date().toLocaleString('pt-BR');
+
+            // 3. Escrever no PDF
+            firstPage.drawText(`Assinado por: ${nome} | CPF: ${cpf}\nIP: ${ipData.ip} em ${dataHora}`, {
+                x: 50,
+                y: 50, // Posição inferior da página
+                size: 9,
+                color: PDFLib.rgb(0, 0, 0),
+            });
+
+            // 4. Salvar PDF modificado
+            const pdfSalvo = await pdfDoc.saveAsBase64();
+
+            // 5. Enviar de volta para o Drive (Pasta de assinados)
+            msg.innerText = "Salvando cópia assinada...";
+            
+            const resUpload = await fetch(SCRIPT_URL, {
+                method: "POST",
+                body: JSON.stringify({
+                    nome: `ASSINADO_${nome}_${Date.now()}.pdf`,
+                    arquivo: pdfSalvo
+                })
+            });
+            
+            const jsonUpload = await resUpload.json();
+
+            if(jsonUpload.status === "sucesso") {
+                Swal.fire("Sucesso!", "Contrato assinado e salvo no Drive!", "success");
+            } else {
+                throw new Error(jsonUpload.msg);
+            }
+
+        } catch (erro) {
+            console.error(erro);
+            Swal.fire("Erro", "Falha no processo: " + erro.message, "error");
+        } finally {
+            msg.style.display = 'none';
+        }
+    }
+</script>
+
+</body>
+</html>

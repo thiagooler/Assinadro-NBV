@@ -153,6 +153,8 @@
     let currPage = 1;
     let totalPages = 0;
     let markMode = null; // 'cliente' ou 'thiago'
+    let originalDocName = "Contrato.pdf"; // Para guardar o nome original
+    
     let coords = {
         cli: { page:0, x:0, y:0 },
         me:  { page:0, x:0, y:0 }
@@ -213,7 +215,7 @@
         const page = await pdfDoc.getPage(num);
         const canvas = document.getElementById('the-canvas');
         const ctx = canvas.getContext('2d');
-        const viewport = page.getViewport({scale: 1.2}); // Scale visual admin
+        const viewport = page.getViewport({scale: 1.2});
 
         canvas.height = viewport.height;
         canvas.width = viewport.width;
@@ -228,13 +230,11 @@
             const x = e.clientX - rect.left;
             const y = e.clientY - rect.top;
 
-            // Converter para PDF points (precisão)
-            // PDF Lib usa coordinate system: 0,0 é bottom-left. Canvas é top-left.
             const pdfPageWidth = page.getViewport({scale:1}).width;
             const pdfPageHeight = page.getViewport({scale:1}).height;
             
             const xNorm = x / canvas.width;
-            const yNorm = (canvas.height - y) / canvas.height; // Inverte Y
+            const yNorm = (canvas.height - y) / canvas.height;
 
             const finalX = Math.round(xNorm * pdfPageWidth);
             const finalY = Math.round(yNorm * pdfPageHeight);
@@ -249,7 +249,7 @@
                 drawDot(ctx, x, y, 'green');
             }
             
-            markMode = null; // Reseta modo
+            markMode = null; 
             updateButtons();
         };
     }
@@ -266,7 +266,6 @@
 
     function setMode(mode) {
         markMode = mode;
-        // Visual feedback nos botões
         document.getElementById('btnModeCli').style.opacity = mode === 'cliente' ? '0.5' : '1';
         document.getElementById('btnModeMe').style.opacity = mode === 'thiago' ? '0.5' : '1';
     }
@@ -287,7 +286,6 @@
         const tel = document.getElementById('zapNumero').value.replace(/\D/g,'');
         const nome = document.getElementById('zapNome').value;
 
-        // Codifica o objeto de coordenadas para URL (JSON stringify + Encode)
         const coordsStr = encodeURIComponent(JSON.stringify(coords));
         
         const baseUrl = window.location.href.split('?')[0];
@@ -307,13 +305,16 @@
             const j = await r.json();
             if(j.status === 'erro') throw new Error(j.msg);
 
+            // CAPTURA O NOME ORIGINAL AQUI
+            originalDocName = j.resultado.nome || "Contrato.pdf";
+
             const pdfData = atob(j.resultado.dados);
             const loadingTask = pdfjsLib.getDocument({data: pdfData});
             pdfDoc = await loadingTask.promise;
 
-            // Renderiza TODAS as páginas para leitura
+            // Renderiza TODAS as páginas
             const container = document.getElementById('clientPdfContainer');
-            container.innerHTML = ""; // Limpa
+            container.innerHTML = "";
             
             for(let i=1; i<=pdfDoc.numPages; i++) {
                 const canvas = document.createElement('canvas');
@@ -321,7 +322,7 @@
                 container.appendChild(canvas);
                 
                 const page = await pdfDoc.getPage(i);
-                const viewport = page.getViewport({scale: 1.0}); // Scale Leitura mobile friendly
+                const viewport = page.getViewport({scale: 1.0}); 
                 canvas.height = viewport.height;
                 canvas.width = viewport.width;
                 
@@ -357,10 +358,8 @@
         Swal.fire({ title: 'Assinando...', didOpen: () => Swal.showLoading() });
 
         try {
-            // Recupera coordenadas da URL
             const coordsUrl = JSON.parse(decodeURIComponent(params.get('data')));
             
-            // Recarrega PDF (Raw) para editar
             const rDown = await fetch(`${API_URL}?action=baixar&docId=${pId}`);
             const jDown = await rDown.json();
             const pdfBytes = Uint8Array.from(atob(jDown.resultado.dados), c => c.charCodeAt(0));
@@ -371,8 +370,7 @@
             const ipJson = await ipReq.json();
             const dataHora = new Date().toLocaleString('pt-BR');
 
-            // --- APLICA ASSINATURA CLIENTE ---
-            // Nota: arrays começam em 0, pages do pdf começam em 1. Subtrair 1.
+            // --- ASSINATURA CLIENTE ---
             const pCli = pages[coordsUrl.cli.page - 1]; 
             pCli.drawText(`${nome}\nCPF:${cpf}\n(Assinado Digitalmente)`, {
                 x: coordsUrl.cli.x,
@@ -380,17 +378,16 @@
                 size: 9, color: PDFLib.rgb(0,0,0.8)
             });
 
-            // --- APLICA ASSINATURA THIAGO ---
+            // --- ASSINATURA THIAGO (NOME COMPLETO) ---
             const pMe = pages[coordsUrl.me.page - 1];
-            pMe.drawText(`Thiago Henrique\nStudio NBV\n(Autenticado)`, {
+            pMe.drawText(`Thiago Henrique Ferreira da Silva\nStudio NBV\n(Autenticado)`, {
                 x: coordsUrl.me.x,
                 y: coordsUrl.me.y,
                 size: 9, color: PDFLib.rgb(0,0,0)
             });
 
-            // Rodapé em TODAS as páginas (Auditoria)
+            // Rodapé
             pages.forEach(p => {
-                const { width } = p.getSize();
                 p.drawText(`ID: ${ipJson.ip} | Data: ${dataHora} | Studio NBV Signer`, {
                     x: 20, y: 10, size: 6, color: PDFLib.rgb(0.6,0.6,0.6)
                 });
@@ -398,22 +395,27 @@
 
             const pdfSalvo = await doc.saveAsBase64();
             
+            // LÓGICA DO NOME DO ARQUIVO PRESERVADO
+            // Remove a extensão .pdf antiga (se tiver) e adiciona _ASSINADO.pdf
+            let nomeLimpo = originalDocName.replace(/\.pdf$/i, "");
+            let novoNome = `${nomeLimpo}_ASSINADO.pdf`;
+
             // Upload
             const rUp = await fetch(API_URL, {
                 method: "POST",
-                body: JSON.stringify({ nome: `ASSINADO_${nome}.pdf`, arquivo: pdfSalvo })
+                body: JSON.stringify({ nome: novoNome, arquivo: pdfSalvo })
             });
             
             if((await rUp.json()).status === 'sucesso') {
                 Swal.fire('Sucesso!', 'Contrato Finalizado!', 'success');
                 
-                // Preparar Download para o Cliente
                 const blob = new Blob([await doc.save()], { type: "application/pdf" });
                 const urlBlob = URL.createObjectURL(blob);
                 
                 document.getElementById('signArea').classList.add('hidden');
                 document.getElementById('successArea').classList.remove('hidden');
                 document.getElementById('downloadLink').href = urlBlob;
+                document.getElementById('downloadLink').setAttribute('download', novoNome); // Baixa com o nome correto
             }
 
         } catch(e) { Swal.fire('Erro', e.message, 'error'); }
